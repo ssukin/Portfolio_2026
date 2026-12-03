@@ -891,7 +891,7 @@ a{color:#1A1714;text-decoration:none}a:hover{color:#B5502F}
         <div><div style="font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.16em;color:{{ accent }};position:sticky;top:90px">06 &nbsp;TRY IT</div></div>
         <div style="grid-column:span 2;min-width:0">
           <h3 style="font-family:'Instrument Serif',serif;font-weight:400;font-size:clamp(24px,2.8vw,34px);line-height:1.15;margin:0">Rank a few museums yourself</h3>
-          <p style="margin:16px 0 0;font-size:16.5px;line-height:1.7;color:#4A423A;max-width:58ch;text-wrap:pretty">This is the app's ranking rule. Log a visit, answer one question at a time, and watch where each museum lands.</p>
+          <p style="margin:16px 0 0;font-size:16.5px;line-height:1.7;color:#4A423A;max-width:58ch;text-wrap:pretty">This is the app's ranking rule. Log a visit, answer one question at a time, and watch where each museum lands. Close call? Fix it with the arrows.</p>
           <div style="margin-top:24px;border:1px solid #E3DCD1;border-radius:4px;background:#fff;overflow:hidden">
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:0">
               <div style="padding:22px;border-right:1px solid #EFE9E0;min-width:0">
@@ -926,7 +926,11 @@ a{color:#1A1714;text-decoration:none}a:hover{color:#B5502F}
                   <sc-for list="{{ mrRanked }}" as="r" hint-placeholder-count="3">
                     <div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #EFE9E0">
                       <span style="width:26px;height:26px;border-radius:50%;border:1px solid {{ r.ring }};display:flex;align-items:center;justify-content:center;font-family:'IBM Plex Mono',monospace;font-size:11.5px;flex:none;color:{{ r.ring }}">{{ r.n }}</span>
-                      <span style="font-size:15px">{{ r.name }}</span>
+                      <span style="font-size:15px;flex:1;min-width:0">{{ r.name }}</span>
+                      <span style="display:flex;gap:4px;flex:none">
+                        <span onClick="{{ r.up }}" title="Move {{ r.name }} up" style="width:30px;height:30px;display:flex;align-items:center;justify-content:center;border:1px solid #DCD4C8;border-radius:3px;font-size:14px;color:#1A1714;cursor:{{ r.upCursor }};opacity:{{ r.upOpacity }};transition:background .16s ease" style-hover="background:#F1EBE2">↑</span>
+                        <span onClick="{{ r.down }}" title="Move {{ r.name }} down" style="width:30px;height:30px;display:flex;align-items:center;justify-content:center;border:1px solid #DCD4C8;border-radius:3px;font-size:14px;color:#1A1714;cursor:{{ r.downCursor }};opacity:{{ r.downOpacity }};transition:background .16s ease" style-hover="background:#F1EBE2">↓</span>
+                      </span>
                     </div>
                   </sc-for>
                 </div>
@@ -1091,6 +1095,13 @@ class Component extends DCLogic {
     }
   }
 
+  mrMove(i, dir) {
+    const m = this.mrState(), j = i + dir;
+    if (m.cur || j < 0 || j >= m.ranked.length) return;
+    const ranked = m.ranked.slice(); const t = ranked[i]; ranked[i] = ranked[j]; ranked[j] = t;
+    this.setState({ mr: Object.assign({}, m, { ranked, msg: 'Moved ' + t + ' to #' + (j + 1) + '.' }) });
+  }
+
   go(screen) { this.setState({ screen, skim: false, openRow: null, billView: 'bill', mr: null }); window.scrollTo(0, 0); }
 
   assets() {
@@ -1163,7 +1174,13 @@ class Component extends DCLogic {
       mrStep: 'CHOICE ' + (mr.choices + 1) + ' OF AT MOST ' + mrMax,
       mrNextName: mrPool[mr.logged] || '',
       mrMsg: mr.msg,
-      mrRanked: mr.ranked.map((name, i) => ({ n: i + 1, name, ring: i === 0 ? accent : '#6E6558' })),
+      mrRanked: mr.ranked.map((name, i) => {
+        const canUp = !mr.cur && i > 0, canDown = !mr.cur && i < mr.ranked.length - 1;
+        return { n: i + 1, name, ring: i === 0 ? accent : '#6E6558',
+          up: () => this.mrMove(i, -1), down: () => this.mrMove(i, 1),
+          upOpacity: canUp ? 1 : .35, downOpacity: canDown ? 1 : .35,
+          upCursor: canUp ? 'pointer' : 'not-allowed', downCursor: canDown ? 'pointer' : 'not-allowed' };
+      }),
       mrLog: () => this.mrLog(), mrPickNew: () => this.mrChoose(true), mrPickOld: () => this.mrChoose(false),
       mrReset: () => this.setState({ mr: null }),
       billIsBill: bv === 'bill', billIsReport: bv !== 'bill', billIsTotal: bv === 'total', billIsBd: bv === 'breakdown',
